@@ -10,6 +10,8 @@ include { BISCUIT_INDEX } from './modules/biscuit_index'
 include { BISCUIT_ALIGN } from './modules/biscuit_align'
 include { ALIGNMENT_QC } from './modules/alignment_qc'
 include { METHYLDACKEL } from './modules/methyldackel'
+include { BISCUIT_PILEUP } from './modules/biscuit_pileup'
+include { MASK_SNP_CPGS } from './modules/mask_snp_cpgs'
 
 
 def isFastq(path) {
@@ -321,6 +323,35 @@ workflow {
         ch_fasta,
         ch_fai
     )
+
+    /*
+     * Methyl-aware variants (biscuit pileup → SNP + CG beds).
+     * Same path as Kyle process_wgbs_biscuit_hg38.sh.
+     */
+    if (params.run_biscuit_pileup) {
+        BISCUIT_PILEUP(
+            BISCUIT_ALIGN.out.bam,
+            ch_fasta,
+            ch_index_files
+        )
+    }
+
+    /*
+     * Drop MethylDackel CpGs overlapping C/T or G/A SNPs (per sample, parallel).
+     */
+    if (params.run_biscuit_pileup && params.run_snp_mask) {
+        ch_methyl = METHYLDACKEL.out.cpg.map { bg ->
+            def name=bg.getName()
+            def sample=name.replace('_CpG.bedGraph','').replace('_CpG.bedGraph.gz','')
+            tuple(sample,bg)
+        }
+        ch_snp = BISCUIT_PILEUP.out.snp.map { snp ->
+            def name=snp.getName()
+            def sample=name.replace('_snp.bed.gz','')
+            tuple(sample,snp)
+        }
+        MASK_SNP_CPGS(ch_methyl.join(ch_snp))
+    }
 
     MULTIQC_ALIGNMENT(
         ALIGNMENT_QC.out.flagstat
