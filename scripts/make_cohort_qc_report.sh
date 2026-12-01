@@ -8,7 +8,7 @@ set -euo pipefail
 
 SAMPLES="${1:-samples.tsv}"
 OUTDIR="${2:-results}"
-DELIVERY="${OUTDIR}/delivery"
+FINAL="${OUTDIR}/final"
 QC_ALIGN="${OUTDIR}/aligned/qc"
 METHYL="${OUTDIR}/methylation/methyldackel"
 TRIMMED="${OUTDIR}/trimmed"
@@ -27,20 +27,20 @@ DUP_FAIL="${DUP_FAIL:-60.0}"
 # Soft warn if spike-in mean depth >> genome (over-spiked)
 SPIKE_COV_RATIO_WARN="${SPIKE_COV_RATIO_WARN:-5.0}"
 
-mkdir -p "${DELIVERY}"
+mkdir -p "${FINAL}"
 
-STATUS_TSV="${DELIVERY}/samples_status.tsv"
-SPIKEIN_TSV="${DELIVERY}/spikein_summary.tsv"
-SPIKECOV_TSV="${DELIVERY}/spikein_coverage.tsv"
-TRIM_TSV="${DELIVERY}/trim_metrics.tsv"
-ALIGN_TSV="${DELIVERY}/align_stats.tsv"
-MASTER_TSV="${DELIVERY}/cohort_qc_report.tsv"
-THRESH_TSV="${DELIVERY}/qc_thresholds.tsv"
-FAIL_TSV="${DELIVERY}/pipeline_failures.tsv"
-README="${DELIVERY}/README.txt"
+STATUS_TSV="${FINAL}/samples_status.tsv"
+SPIKEIN_TSV="${FINAL}/spikein_summary.tsv"
+SPIKECOV_TSV="${FINAL}/spikein_coverage.tsv"
+TRIM_TSV="${FINAL}/trim_metrics.tsv"
+ALIGN_TSV="${FINAL}/align_stats.tsv"
+MASTER_TSV="${FINAL}/cohort_qc_report.tsv"
+THRESH_TSV="${FINAL}/qc_thresholds.tsv"
+FAIL_TSV="${FINAL}/pipeline_failures.tsv"
+README="${FINAL}/README.txt"
 
 # Do not ship these to lab (legacy / debug noise)
-rm -f "${DELIVERY}/bsconv_summary.tsv" "${DELIVERY}/sample_metrics.tsv"
+rm -f "${FINAL}/bsconv_summary.tsv" "${FINAL}/sample_metrics.tsv"
 
 tmp="$(mktemp -d)"
 trap 'rm -rf "${tmp}"' EXIT
@@ -347,12 +347,15 @@ if [[ ! -s "${FAIL_TSV}" ]] || [[ $(wc -l < "${FAIL_TSV}") -le 1 ]]; then
 fi
 
 cat > "${README}" <<EOF
-Cohort QC pack for collaborators
-================================
+Cohort QC tables for sharing (results/final)
+===========================================
 Generated: $(date -Is)
 
-GIVE THEM
----------
+Pipeline outputs stay under results/<step>/.
+This folder is only rolled-up tables to hand to other people.
+
+Share
+-----
 cohort_qc_report.tsv   main table (PASS/WARN/FAIL)
 samples_status.tsv     finished vs not
 spikein_summary.tsv    pUC19 / Lambda %% methylation (conversion)
@@ -362,11 +365,11 @@ trim_metrics.tsv       trim survival (if trim reports present)
 qc_thresholds.tsv      cutoffs used
 README.txt             this file
 
-Plus MultiQC HTML from results/ (not in this folder).
+Plus MultiQC HTML under results/ (not copied here).
 
-SKIP / INTERNAL
----------------
-pipeline_failures.tsv  Nextflow debug only (not for lab meeting)
+Internal
+--------
+pipeline_failures.tsv  Nextflow debug only
 
 Spike-ins (EM-seq)
 ------------------
@@ -383,8 +386,8 @@ Thresholds this run:
   SPIKE_COV_RATIO_WARN=${SPIKE_COV_RATIO_WARN}
 EOF
 
-echo "Wrote ${DELIVERY}/"
-ls -1 "${DELIVERY}"
+echo "Wrote ${FINAL}/"
+ls -1 "${FINAL}"
 echo "Trim metrics: ${trim_ok} parsed, ${trim_na} NA"
 if [[ "${trim_ok}" -eq 0 ]]; then
     echo "ERROR: trim_metrics.tsv is all NA — missing ${TRIMMED}/*trimming_report.txt" >&2
